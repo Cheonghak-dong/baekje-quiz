@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>백제 역사 퀴즈</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+    background: linear-gradient(135deg, #1a0a00 0%, #3d1a00 50%, #1a0a00 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .container {
+    background: rgba(255, 245, 230, 0.97);
+    border-radius: 16px;
+    max-width: 720px;
+    width: 100%;
+    padding: 40px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    border-top: 6px solid #c8860a;
+    position: relative;
+  }
+
+  /* ── O/X OVERLAY ── */
+  #ox-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    align-items: center;
+    justify-content: center;
+  }
+  #ox-overlay.show { display: flex; }
+  #ox-mark {
+    font-size: 180px;
+    line-height: 1;
+    font-weight: 900;
+    opacity: 0;
+    transform: scale(0.2);
+    animation: oxPop 0.7s cubic-bezier(0.175,0.885,0.32,1.275) forwards;
+  }
+  #ox-mark.correct { color: #2ecc71; text-shadow: 0 0 40px rgba(46,204,113,0.7); }
+  #ox-mark.wrong   { color: #e74c3c; text-shadow: 0 0 40px rgba(231,76,60,0.7); }
+  @keyframes oxPop {
+    0%   { opacity: 0; transform: scale(0.2); }
+    60%  { opacity: 1; transform: scale(1.15); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes oxFade {
+    0%   { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.4); }
+  }
+  #ox-mark.fade { animation: oxFade 0.4s ease forwards; }
+
+  /* ── MUSIC TOGGLE ── */
+  #music-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(122,59,0,0.85);
+    color: #ffd080;
+    border: none;
+    border-radius: 50px;
+    padding: 10px 18px;
+    font-size: 1rem;
+    cursor: pointer;
+    font-family: inherit;
+    z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    transition: all 0.2s;
+  }
+  #music-btn:hover { background: rgba(200,134,10,0.9); }
+
+  /* TITLE SCREEN */
+  #title-screen { text-align: center; }
+  .crown { font-size: 64px; margin-bottom: 10px; }
+  h1 { font-size: 2.2rem; color: #7a3b00; margin-bottom: 6px; letter-spacing: 2px; }
+  .subtitle { color: #9a6a2a; font-size: 1rem; margin-bottom: 30px; }
+  .info-box {
+    background: #fff8ee;
+    border: 1px solid #e0c080;
+    border-radius: 10px;
+    padding: 18px 24px;
+    margin: 24px 0;
+    text-align: left;
+  }
+  .info-box p { color: #5a3a00; margin: 6px 0; font-size: 0.95rem; }
+  .info-box span { color: #c8860a; font-weight: bold; }
+  .btn-start {
+    background: linear-gradient(135deg, #c8860a, #e8a020);
+    color: white;
+    border: none;
+    padding: 16px 48px;
+    font-size: 1.2rem;
+    border-radius: 50px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: bold;
+    letter-spacing: 2px;
+    box-shadow: 0 4px 15px rgba(200,134,10,0.4);
+    transition: all 0.2s;
+  }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(200,134,10,0.5); }
+
+  /* QUIZ SCREEN */
+  #quiz-screen { display: none; }
+  .progress-bar-wrap {
+    background: #e8d8b0;
+    border-radius: 10px;
+    height: 10px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    background: linear-gradient(90deg, #c8860a, #e8a020);
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.4s;
+  }
+  .quiz-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .q-number { color: #9a6a2a; font-size: 0.9rem; }
+  .score-display {
+    background: #fff8ee;
+    border: 1px solid #e0c080;
+    border-radius: 20px;
+    padding: 4px 16px;
+    font-size: 0.9rem;
+    color: #7a3b00;
+    font-weight: bold;
+  }
+  .timer {
+    background: #7a3b00;
+    color: #ffd080;
+    border-radius: 20px;
+    padding: 4px 16px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    min-width: 60px;
+    text-align: center;
+  }
+  .timer.urgent { background: #c0392b; animation: pulse 0.5s infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.7; } }
+  .question {
+    font-size: 1.15rem;
+    color: #3a1a00;
+    font-weight: bold;
+    line-height: 1.6;
+    margin-bottom: 28px;
+    min-height: 60px;
+  }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 500px) { .options { grid-template-columns: 1fr; } }
+  .option-btn {
+    background: #fff8ee;
+    border: 2px solid #e0c080;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.95rem;
+    color: #3a1a00;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    transition: all 0.15s;
+    line-height: 1.4;
+    position: relative;
+  }
+  .option-btn:hover:not(:disabled) { background: #fff0d0; border-color: #c8860a; transform: translateY(-1px); }
+  .option-btn.correct { background: #e8f8e8; border-color: #2ecc71; color: #1a5a1a; font-weight: bold; }
+  .option-btn.wrong   { background: #fde8e8; border-color: #e74c3c; color: #7a0000; }
+  .option-btn.reveal  { background: #e8f8e8; border-color: #2ecc71; color: #1a5a1a; font-weight: bold; }
+  .option-btn:disabled { cursor: default; }
+
+  /* inline O/X badge on each button */
+  .btn-badge {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 1.1em;
+    font-weight: 900;
+    vertical-align: middle;
+    animation: badgePop 0.35s cubic-bezier(0.175,0.885,0.32,1.275) both;
+  }
+  @keyframes badgePop {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .feedback {
+    margin-top: 20px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    display: none;
+  }
+  .feedback.correct { background: #e8f8e8; border: 1px solid #2ecc71; color: #1a5a1a; }
+  .feedback.wrong   { background: #fde8e8; border: 1px solid #e74c3c; color: #7a0000; }
+  .next-btn {
+    display: none;
+    margin-top: 18px;
+    background: #7a3b00;
+    color: #ffd080;
+    border: none;
+    padding: 12px 32px;
+    border-radius: 50px;
+    font-size: 1rem;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: bold;
+    float: right;
+    transition: all 0.2s;
+  }
+  .next-btn:hover { background: #c8860a; }
+
+  /* RESULT SCREEN */
+  #result-screen { display: none; text-align: center; }
+  .result-icon { font-size: 72px; margin-bottom: 10px; }
+  .result-title { font-size: 1.8rem; color: #7a3b00; font-weight: bold; margin-bottom: 8px; }
+  .result-score-big { font-size: 3.5rem; font-weight: bold; color: #c8860a; margin: 16px 0; }
+  .result-message { color: #5a3a00; font-size: 1rem; margin-bottom: 28px; line-height: 1.7; white-space: pre-line; }
+  .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
+  .result-stat { background: #fff8ee; border: 1px solid #e0c080; border-radius: 10px; padding: 14px; }
+  .result-stat .label { font-size: 0.8rem; color: #9a6a2a; margin-bottom: 4px; }
+  .result-stat .value { font-size: 1.5rem; font-weight: bold; color: #7a3b00; }
+  .btn-retry {
+    background: linear-gradient(135deg, #c8860a, #e8a020);
+    color: white; border: none; padding: 14px 40px; font-size: 1.1rem;
+    border-radius: 50px; cursor: pointer; font-family: inherit; font-weight: bold;
+    margin: 8px; transition: all 0.2s;
+  }
+  .btn-retry:hover { transform: translateY(-2px); }
+  .clearfix::after { content: ''; display: table; clear: both; }
+  .rank-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #c8860a, #e8a020);
+    color: white; border-radius: 20px; padding: 4px 16px;
+    font-size: 0.9rem; font-weight: bold; margin-bottom: 12px; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- O/X Overlay -->
+<div id="ox-overlay">
+  <div id="ox-mark"></div>
+</div>
+
+<!-- Music Toggle -->
+<button id="music-btn" onclick="toggleMusic()">🎵 음악 켜기</button>
+
+<div class="container">
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen">
+    <div class="crown">👑</div>
+    <h1>백제 역사 퀴즈</h1>
+    <p class="subtitle">삼국시대 찬란한 문화의 왕국, 백제를 알아봐요</p>
+    <div class="info-box">
+      <p>📋 문항 수: <span>15문항</span> (4지선다형)</p>
+      <p>⏱ 문항당 제한시간: <span>20초</span></p>
+      <p>⭐ 난이도: <span>보통</span></p>
+      <p>🏆 건국부터 멸망까지 백제의 역사 전반을 다룹니다</p>
+    </div>
+    <button class="btn-start" onclick="startQuiz()">퀴즈 시작하기 ▶</button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div id="quiz-screen">
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="quiz-meta">
+      <span class="q-number" id="q-number">문제 1 / 15</span>
+      <span class="score-display" id="score-display">점수: 0</span>
+      <span class="timer" id="timer">20</span>
+    </div>
+    <div class="question" id="question-text"></div>
+    <div class="options" id="options"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="clearfix">
+      <button class="next-btn" id="next-btn" onclick="nextQuestion()">다음 문제 →</button>
+    </div>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div id="result-screen">
+    <div class="result-icon" id="result-icon">🏆</div>
+    <div class="rank-badge" id="rank-badge"></div>
+    <div class="result-title" id="result-title"></div>
+    <div class="result-score-big" id="result-score-big"></div>
+    <div class="result-message" id="result-message"></div>
+    <div class="result-grid">
+      <div class="result-stat"><div class="label">정답</div><div class="value" id="stat-correct"></div></div>
+      <div class="result-stat"><div class="label">오답</div><div class="value" id="stat-wrong"></div></div>
+      <div class="result-stat"><div class="label">정답률</div><div class="value" id="stat-rate"></div></div>
+    </div>
+    <button class="btn-retry" onclick="restartQuiz()">🔄 다시 도전하기</button>
+  </div>
+
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   AUDIO ENGINE  (Web Audio API)
+════════════════════════════════════════ */
+let audioCtx = null;
+let bgNodes = [];       // currently running bg nodes
+let musicOn = false;
+let bgScheduled = false;
+
+function getCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// ── SFX helpers ──────────────────────────
+function playTone(freq, type, duration, gain, startDelay = 0, ctx = null) {
+  const ac = ctx || getCtx();
+  const osc = ac.createOscillator();
+  const g   = ac.createGain();
+  osc.connect(g); g.connect(ac.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, ac.currentTime + startDelay);
+  g.gain.setValueAtTime(gain, ac.currentTime + startDelay);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + startDelay + duration);
+  osc.start(ac.currentTime + startDelay);
+  osc.stop(ac.currentTime + startDelay + duration + 0.05);
+  return osc;
+}
+
+function sfxCorrect() {
+  const ac = getCtx();
+  // Rising arpeggio: C5 E5 G5
+  [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.38]].forEach(([f, d]) =>
+    playTone(f, 'sine', 0.35, 0.22, d, ac)
+  );
+}
+
+function sfxWrong() {
+  const ac = getCtx();
+  // Descending buzzy
+  [[300, 0], [220, 0.15], [180, 0.30]].forEach(([f, d]) =>
+    playTone(f, 'sawtooth', 0.28, 0.15, d, ac)
+  );
+}
+
+function sfxTimeout() {
+  const ac = getCtx();
+  playTone(200, 'triangle', 0.5, 0.2, 0, ac);
+  playTone(180, 'triangle', 0.5, 0.2, 0.18, ac);
+}
+
+function sfxFinale() {
+  const ac = getCtx();
+  const melody = [523,659,784,1047,784,1047,1175,1319];
+  melody.forEach((f, i) => playTone(f, 'sine', 0.3, 0.2, i * 0.13, ac));
+}
+
+// ── BACKGROUND MUSIC ─────────────────────
+// Pentatonic loop: C D E G A  (traditional feeling)
+const BG_SCALE = [262, 294, 330, 392, 440, 523, 587, 659];
+const BG_PATTERN = [0, 2, 4, 5, 4, 2, 0, 1, 2, 4, 5, 7, 5, 4, 2, 1];
+const BG_NOTE_DUR = 0.38;
+const BG_GAIN = 0.07;
+
+function startBgMusic() {
+  if (!musicOn || bgScheduled) return;
+  bgScheduled = true;
+  scheduleBgLoop();
+}
+
+function scheduleBgLoop() {
+  if (!musicOn) { bgScheduled = false; return; }
+  const ac = getCtx();
+  const loopDur = BG_PATTERN.length * BG_NOTE_DUR;
+  const startAt = ac.currentTime + 0.05;
+
+  BG_PATTERN.forEach((idx, i) => {
+    const osc = ac.createOscillator();
+    const g   = ac.createGain();
+    osc.connect(g); g.connect(ac.destination);
+    osc.type = 'triangle';
+    const freq = BG_SCALE[idx % BG_SCALE.length];
+    osc.frequency.setValueAtTime(freq, startAt + i * BG_NOTE_DUR);
+    g.gain.setValueAtTime(BG_GAIN, startAt + i * BG_NOTE_DUR);
+    g.gain.exponentialRampToValueAtTime(0.001, startAt + i * BG_NOTE_DUR + BG_NOTE_DUR * 0.85);
+    osc.start(startAt + i * BG_NOTE_DUR);
+    osc.stop(startAt + i * BG_NOTE_DUR + BG_NOTE_DUR);
+    bgNodes.push(osc);
+  });
+
+  // bass drone
+  const bass = ac.createOscillator();
+  const bg2  = ac.createGain();
+  bass.connect(bg2); bg2.connect(ac.destination);
+  bass.type = 'sine';
+  bass.frequency.setValueAtTime(131, startAt); // C3
+  bg2.gain.setValueAtTime(0.04, startAt);
+  bg2.gain.exponentialRampToValueAtTime(0.001, startAt + loopDur);
+  bass.start(startAt);
+  bass.stop(startAt + loopDur);
+  bgNodes.push(bass);
+
+  // schedule next loop
+  setTimeout(scheduleBgLoop, (loopDur - 0.1) * 1000);
+}
+
+function stopBgMusic() {
+  bgNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  bgNodes = [];
+  bgScheduled = false;
+}
+
+function toggleMusic() {
+  musicOn = !musicOn;
+  const btn = document.getElementById('music-btn');
+  if (musicOn) {
+    getCtx().resume();
+    startBgMusic();
+    btn.textContent = '🔇 음악 끄기';
+  } else {
+    stopBgMusic();
+    btn.textContent = '🎵 음악 켜기';
+  }
+}
+
+/* ════════════════════════════════════════
+   O/X OVERLAY
+════════════════════════════════════════ */
+function showOX(isCorrect) {
+  const overlay = document.getElementById('ox-overlay');
+  const mark    = document.getElementById('ox-mark');
+  mark.className = isCorrect ? 'correct' : 'wrong';
+  mark.textContent = isCorrect ? 'O' : 'X';
+  overlay.classList.add('show');
+
+  // remove 'fade' if re-running
+  mark.classList.remove('fade');
+  void mark.offsetWidth; // reflow to restart animation
+
+  setTimeout(() => {
+    mark.classList.add('fade');
+    setTimeout(() => {
+      overlay.classList.remove('show');
+      mark.classList.remove('fade');
+    }, 420);
+  }, 700);
+}
+
+/* ════════════════════════════════════════
+   QUIZ DATA
+════════════════════════════════════════ */
+const questions = [
+  {
+    q: "백제를 건국한 인물은 누구인가요?",
+    options: ["온조", "비류", "주몽", "소서노"],
+    answer: 0,
+    explanation: "온조는 고구려 시조 주몽의 아들로, 기원전 18년에 위례성(서울 인근)에 백제를 건국했습니다. 형 비류는 미추홀(인천)에 정착했으나 실패하고 돌아왔습니다."
+  },
+  {
+    q: "백제가 처음에 세운 도읍(수도)은 어디인가요?",
+    options: ["웅진", "사비", "위례성", "금성"],
+    answer: 2,
+    explanation: "백제의 첫 수도는 위례성으로, 현재의 서울 인근(풍납토성 등)으로 추정됩니다. 이후 웅진(공주), 사비(부여)로 천도했습니다."
+  },
+  {
+    q: "백제의 전성기를 이끌며 마한을 정복하고 고구려를 공격해 고국원왕을 전사시킨 왕은?",
+    options: ["근초고왕", "무령왕", "성왕", "개로왕"],
+    answer: 0,
+    explanation: "근초고왕(재위 346~375)은 371년 평양성 전투에서 고구려 고국원왕을 전사시키고, 마한 전체를 정복했습니다. 가야·왜와도 교류하며 국제적 영향력을 넓혔습니다."
+  },
+  {
+    q: "고구려 장수왕의 남진 정책으로 475년 한성(위례성)이 함락될 때 전사한 백제의 왕은?",
+    options: ["근초고왕", "개로왕", "문주왕", "동성왕"],
+    answer: 1,
+    explanation: "개로왕은 475년 고구려 장수왕의 3만 대군에 맞서 싸우다 전사했습니다. 이 사건으로 백제는 웅진(공주)으로 수도를 옮기게 됩니다."
+  },
+  {
+    q: "백제가 웅진(공주)으로 천도한 이후, 국력을 회복하고 22담로 제도를 정비한 왕은?",
+    options: ["문주왕", "삼근왕", "동성왕", "무령왕"],
+    answer: 3,
+    explanation: "무령왕(재위 501~523)은 지방 통치를 강화하고 국력을 회복시켜 '갱위강국'을 이룩했습니다. 1971년 발굴된 무령왕릉은 피장자가 확인된 삼국시대의 귀중한 유적입니다."
+  },
+  {
+    q: "백제가 웅진(공주)에서 사비(부여)로 수도를 옮긴 것은 몇 년의 일인가요?",
+    options: ["475년", "538년", "553년", "660년"],
+    answer: 1,
+    explanation: "성왕은 538년에 수도를 웅진에서 사비(현재의 부여)로 옮겼습니다. 이와 함께 국호를 '남부여'로 바꾸고 통치 체제를 개편했습니다."
+  },
+  {
+    q: "백제가 일본에 불교를 전파할 때 경전과 불상을 전해준 왕은?",
+    options: ["무령왕", "성왕", "위덕왕", "아신왕"],
+    answer: 1,
+    explanation: "성왕(재위 523~554)은 552년(또는 538년) 왜(일본)에 불교를 전파했습니다. 불상과 경전을 보내 일본 고대 문화 발전에 크게 기여했습니다."
+  },
+  {
+    q: "관산성 전투(554년)에서 신라군에 의해 전사한 백제의 왕은?",
+    options: ["의자왕", "성왕", "위덕왕", "혜왕"],
+    answer: 1,
+    explanation: "성왕은 한강 유역 탈환을 위해 신라와 동맹을 맺었으나 배신당하고, 554년 관산성(충북 옥천) 전투에서 전사했습니다."
+  },
+  {
+    q: "백제의 마지막 왕으로, 나당연합군에 의해 사비성이 함락된 660년 당시의 왕은?",
+    options: ["무왕", "의자왕", "위덕왕", "혜왕"],
+    answer: 1,
+    explanation: "의자왕(재위 641~660)은 초기에 신라의 40여 성을 빼앗는 등 강력했으나, 말년에 정치가 문란해졌습니다. 660년 나당연합군의 공격으로 백제가 멸망했습니다."
+  },
+  {
+    q: "백제 무왕이 건립했다고 전해지며, 현존하는 한국 최고(最古)의 석탑이 있는 익산의 절은?",
+    options: ["분황사", "미륵사", "감은사", "정림사"],
+    answer: 1,
+    explanation: "익산 미륵사지 석탑은 백제 무왕 때 건립된 것으로, 현존하는 한국 최고(最古)의 석탑입니다. 선화공주와 서동(무왕)의 설화로도 유명합니다."
+  },
+  {
+    q: "부여에 있는 백제 시대의 5층 석탑으로, 나당연합군의 소정방이 정벌 기념 글을 새겨 '평제탑'이라고도 불리는 문화재는?",
+    options: ["황룡사 9층 목탑", "정림사지 오층석탑", "불국사 다보탑", "익산 왕궁리 오층석탑"],
+    answer: 1,
+    explanation: "정림사지 오층석탑(부여)은 백제의 세련된 석탑 양식을 보여주는 대표 문화재입니다. 소정방이 백제 정벌을 기념하는 글을 새겨 '평제탑'이라고도 불립니다."
+  },
+  {
+    q: "백제가 중국 남조 및 일본과 교류하며 전파한 것으로 옳지 않은 것은?",
+    options: ["불교", "한자", "유교 경전", "금속활자"],
+    answer: 3,
+    explanation: "백제는 불교, 한자, 유교 경전, 의학, 건축 기술 등을 일본에 전파했습니다. 금속활자는 고려시대(13세기)에 발명된 것으로 백제와는 관련이 없습니다."
+  },
+  {
+    q: "660년 백제 멸망 이후 복국운동을 이끌며 부여풍을 왕으로 추대한 백제의 장수는?",
+    options: ["계백", "흑치상지", "복신", "성충"],
+    answer: 2,
+    explanation: "복신은 660년 백제 멸망 이후 도침과 함께 부흥운동을 일으켜 왜에 있던 왕자 부여풍을 왕으로 추대하며 나당연합군에 맞섰습니다."
+  },
+  {
+    q: "황산벌 전투(660년)에서 5천 결사대를 이끌고 신라 김유신의 5만 대군에 맞서 싸운 백제의 장수는?",
+    options: ["복신", "계백", "흑치상지", "의직"],
+    answer: 1,
+    explanation: "계백 장군은 660년 황산벌(충남 논산)에서 5천 결사대로 신라 5만 대군과 네 차례 싸워 승리했으나 결국 전사했습니다. 출전 전 가족을 손수 죽였다는 비장한 이야기로 유명합니다."
+  },
+  {
+    q: "무령왕릉에 대한 설명으로 옳지 않은 것은?",
+    options: [
+      "1971년 배수로 공사 중 우연히 발견되었다",
+      "묘지석을 통해 피장자가 무령왕임이 확인되었다",
+      "고구려의 돌무지덧널무덤 양식으로 만들어졌다",
+      "중국 남조의 영향을 받은 벽돌무덤(전축분) 양식이다"
+    ],
+    answer: 2,
+    explanation: "무령왕릉은 중국 남조의 영향을 받은 벽돌무덤(전축분) 양식입니다. 돌무지덧널무덤(적석목곽분)은 신라 초기의 무덤 양식입니다."
+  }
+];
+
+/* ════════════════════════════════════════
+   QUIZ LOGIC
+════════════════════════════════════════ */
+let currentQ = 0, score = 0, correctCount = 0;
+let timer, timeLeft, answered = false;
+let questionOrder = [];
+
+function shuffle(arr) { return arr.slice().sort(() => Math.random() - 0.5); }
+
+function startQuiz() {
+  questionOrder = shuffle([...Array(questions.length).keys()]);
+  currentQ = 0; score = 0; correctCount = 0;
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('quiz-screen').style.display = 'block';
+  if (musicOn) { stopBgMusic(); bgScheduled = false; startBgMusic(); }
+  loadQuestion();
+}
+
+function loadQuestion() {
+  answered = false;
+  clearInterval(timer);
+  timeLeft = 20;
+
+  const idx = questionOrder[currentQ];
+  const q   = questions[idx];
+
+  document.getElementById('q-number').textContent  = `문제 ${currentQ + 1} / ${questions.length}`;
+  document.getElementById('score-display').textContent = `점수: ${score}`;
+  document.getElementById('progress-bar').style.width  = `${(currentQ / questions.length) * 100}%`;
+  document.getElementById('question-text').textContent = q.q;
+  document.getElementById('feedback').style.display    = 'none';
+  document.getElementById('next-btn').style.display    = 'none';
+
+  const timerEl = document.getElementById('timer');
+  timerEl.textContent = timeLeft;
+  timerEl.className   = 'timer';
+
+  const optionsEl = document.getElementById('options');
+  optionsEl.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className   = 'option-btn';
+    btn.textContent = `${['①','②','③','④'][i]} ${opt}`;
+    btn.onclick     = () => selectAnswer(i);
+    optionsEl.appendChild(btn);
+  });
+
+  timer = setInterval(() => {
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if (timeLeft <= 5)  timerEl.className = 'timer urgent';
+    if (timeLeft <= 0)  { clearInterval(timer); if (!answered) timeOut(); }
+  }, 1000);
+}
+
+function addBadge(btn, isCorrect) {
+  const badge = document.createElement('span');
+  badge.className   = 'btn-badge';
+  badge.textContent = isCorrect ? ' ⭕' : ' ❌';
+  badge.style.color = isCorrect ? '#2ecc71' : '#e74c3c';
+  btn.appendChild(badge);
+}
+
+function selectAnswer(selected) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timer);
+
+  const idx     = questionOrder[currentQ];
+  const q       = questions[idx];
+  const buttons = document.querySelectorAll('.option-btn');
+  const feedback = document.getElementById('feedback');
+
+  buttons.forEach(b => b.disabled = true);
+  buttons[q.answer].classList.add('reveal');
+
+  const isCorrect = selected === q.answer;
+
+  // O/X overlay
+  showOX(isCorrect);
+
+  // Badge on each button
+  buttons.forEach((btn, i) => {
+    if (i === selected) addBadge(btn, isCorrect);
+    else if (i === q.answer && !isCorrect) addBadge(btn, true);
+  });
+
+  if (isCorrect) {
+    buttons[selected].classList.add('correct');
+    const points = Math.max(10, timeLeft * 5);
+    score += points; correctCount++;
+    feedback.className = 'feedback correct';
+    feedback.innerHTML = `✅ 정답입니다! <strong>+${points}점</strong><br><small>${q.explanation}</small>`;
+    sfxCorrect();
+  } else {
+    buttons[selected].classList.add('wrong');
+    feedback.className = 'feedback wrong';
+    feedback.innerHTML = `❌ 오답입니다. 정답은 <strong>${['①','②','③','④'][q.answer]} ${q.options[q.answer]}</strong>입니다.<br><small>${q.explanation}</small>`;
+    sfxWrong();
+  }
+
+  feedback.style.display = 'block';
+  document.getElementById('score-display').textContent = `점수: ${score}`;
+  document.getElementById('next-btn').style.display    = 'inline-block';
+}
+
+function timeOut() {
+  answered = true;
+  const idx     = questionOrder[currentQ];
+  const q       = questions[idx];
+  const buttons = document.querySelectorAll('.option-btn');
+  const feedback = document.getElementById('feedback');
+
+  buttons.forEach(b => b.disabled = true);
+  buttons[q.answer].classList.add('reveal');
+  addBadge(buttons[q.answer], true);
+  showOX(false);
+  sfxTimeout();
+
+  feedback.className = 'feedback wrong';
+  feedback.innerHTML = `⏰ 시간 초과! 정답은 <strong>${['①','②','③','④'][q.answer]} ${q.options[q.answer]}</strong>입니다.<br><small>${q.explanation}</small>`;
+  feedback.style.display = 'block';
+  document.getElementById('next-btn').style.display = 'inline-block';
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= questions.length) showResult();
+  else loadQuestion();
+}
+
+function showResult() {
+  clearInterval(timer);
+  stopBgMusic();
+  document.getElementById('quiz-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'block';
+  sfxFinale();
+
+  const rate = Math.round((correctCount / questions.length) * 100);
+  let icon, rank, title, msg;
+  if (rate >= 93) {
+    icon = '🏆'; rank = '백제 왕'; title = '완벽한 백제 역사 전문가!';
+    msg  = '백제의 역사를 완벽하게 꿰뚫고 계시네요!\n사비성의 수호자가 되실 자격이 충분합니다.';
+  } else if (rate >= 73) {
+    icon = '⚔️'; rank = '백제 장수'; title = '훌륭한 역사 지식!';
+    msg  = '계백 장군처럼 용맹한 역사 실력을 갖추셨습니다!\n조금 더 공부하면 완벽해질 거예요.';
+  } else if (rate >= 53) {
+    icon = '📜'; rank = '백제 관리'; title = '좋은 도전이었습니다!';
+    msg  = '백제의 문화와 역사를 더 깊이 공부해보세요.\n다시 도전하면 더 좋은 결과를 얻을 수 있어요!';
+  } else {
+    icon = '🌱'; rank = '백제 초보'; title = '백제 역사 탐험 시작!';
+    msg  = '백제는 찬란한 문화의 왕국입니다.\n차근차근 공부하고 다시 도전해보세요!';
+  }
+
+  document.getElementById('result-icon').textContent      = icon;
+  document.getElementById('rank-badge').textContent       = rank;
+  document.getElementById('result-title').textContent     = title;
+  document.getElementById('result-score-big').textContent = `${score}점`;
+  document.getElementById('result-message').textContent   = msg;
+  document.getElementById('stat-correct').textContent     = `${correctCount}개`;
+  document.getElementById('stat-wrong').textContent       = `${questions.length - correctCount}개`;
+  document.getElementById('stat-rate').textContent        = `${rate}%`;
+  document.getElementById('progress-bar').style.width     = '100%';
+}
+
+function restartQuiz() {
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('title-screen').style.display  = 'block';
+}
+</script>
+</body>
+</html>
